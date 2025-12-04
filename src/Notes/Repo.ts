@@ -1,4 +1,3 @@
-import { get } from "effect/Context"
 import { Note, NoteId, NoteNotFound } from "./Note.js"
 import { Effect, HashMap, Ref } from "effect"
 
