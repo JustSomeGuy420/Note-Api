@@ -11,8 +11,8 @@ export class Note extends Schema.Class<Note>("Note")({
     id: NoteId,
     title: Schema.NonEmptyTrimmedString,
     content: Schema.NonEmptyTrimmedString,
-    createdAt: Schema.DateTimeUtc,
-    updatedAt: Schema.DateTimeUtc
+    // createdAt: Schema.DateTimeUtc,
+    // updatedAt: Schema.DateTimeUtc
 }) {}
 
 export class NoteNotFound extends Schema.TaggedError<NoteNotFound>()("NoteNotFound", {
