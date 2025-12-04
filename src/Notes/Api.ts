@@ -24,10 +24,10 @@ export class NotesApiGroup extends HttpApiGroup.make("notes")
 .add(
     HttpApiEndpoint.patch("updateNote", "/notes/:id")
     .setPath(Schema.Struct({ id: NoteIdFromString }))
-    .setPayload(Schema.Struct({
+    .setPayload(Schema.partialWith(Schema.Struct({
         title: Schema.NonEmptyTrimmedString,
         content: Schema.NonEmptyTrimmedString
-    }))
+    }), { exact: true }))
     .addSuccess(Note)
     .addError(NoteNotFound, { status: 404 })
 )

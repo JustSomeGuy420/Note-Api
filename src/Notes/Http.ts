@@ -10,7 +10,7 @@ const NotesApiLive = HttpApiBuilder.group(NotesApi, "notes", (handlers) =>
         .handle("getAllNotes", () => todos.getAll)
         .handle("getNoteById", ({ path: { id } }) => todos.getById(id))
         .handle("createNote", ({ payload: { title, content } }) => todos.create(title, content))
-        .handle("updateNote", ({ path: { id }, payload: { title, content } }) => todos.update(id, title, content))
+        .handle("updateNote", ({ path: { id }, payload }) => todos.update(id, payload))
         .handle("deleteNote", ({ path: { id } }) => todos.remove(id))
     })
 )

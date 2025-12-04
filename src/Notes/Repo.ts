@@ -1,5 +1,6 @@
 import { Note, NoteId, NoteNotFound } from "./Note.js"
 import { Effect, HashMap, Ref } from "effect"
+import { Schema } from "effect"
 
 export class NotesRepo extends Effect.Service<NotesRepo>()("api/NotesRepo", {
     effect: Effect.gen(function* () {
@@ -24,9 +25,9 @@ export class NotesRepo extends Effect.Service<NotesRepo>()("api/NotesRepo", {
             })
         }
 
-        function update(id: NoteId, title: string, content: string): Effect.Effect<Note, NoteNotFound> {
+        function update(id: NoteId, payload: Partial<typeof Schema.Struct<{title: typeof Schema.NonEmptyTrimmedString; content: typeof Schema.NonEmptyTrimmedString;}>>): Effect.Effect<Note, NoteNotFound> {
             return getById(id).pipe(
-                Effect.map((note) => new Note({ ...note, title, content })),
+                Effect.map((note) => new Note({ ...note, ...payload, id })),
                 Effect.tap((note) => Ref.update(notes, HashMap.set(note.id, note)))
             )
         }
