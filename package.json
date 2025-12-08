@@ -25,6 +25,8 @@
   "dependencies": {
     "@effect/platform": "^0.93.6",
     "@effect/platform-node": "^0.103.0",
+    "better-auth": "^1.4.5",
+    "better-sqlite3": "^12.5.0",
     "effect": "^3.19.8"
   }
 }

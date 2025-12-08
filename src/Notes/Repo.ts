@@ -1,49 +1,143 @@
 import { Note, NoteId, NoteNotFound } from "./Note.js"
-import { Effect, HashMap, Ref } from "effect"
-import { Schema } from "effect"
+import { Effect } from "effect"
+import { Database } from "../Database.js"
 
+/**
+ * DB Row type for notes
+ */
+interface NoteRow {
+  id: number
+  title: string
+  content: string
+}
+
+/**
+ * Notes Repository (SQLite implementation)
+ */
 export class NotesRepo extends Effect.Service<NotesRepo>()("api/NotesRepo", {
-    effect: Effect.gen(function* () {
-        const notes = yield* Ref.make(HashMap.empty<NoteId, Note>())
+  effect: Effect.gen(function* () {
+    const db = yield* Database
 
-        const getAll = Ref.get(notes).pipe(
-            Effect.map((notes) => Array.from(HashMap.values(notes)))
-        )
-
-        function getById(id: NoteId): Effect.Effect<Note, NoteNotFound> {
-            return Ref.get(notes).pipe(
-                Effect.flatMap(HashMap.get(id)),
-                Effect.catchTag("NoSuchElementException", () => new NoteNotFound({ id }))
-            )
-        }
-
-        function create(title: string, content: string): Effect.Effect<Note> {
-            return Ref.modify(notes, (map) => {
-                const id = NoteId.make(HashMap.reduce(map, -1, (max, note) => note.id > max ? note.id : max) + 1)
-                const note = new Note({ id, title, content })
-                return [note, HashMap.set(map, id, note)]
+    // -------------------------------
+    // GET ALL
+    // -------------------------------
+    const getAll = db
+      .query<NoteRow>("SELECT id, title, content FROM notes")
+      .pipe(
+        Effect.map(rows =>
+          rows.map(row =>
+            new Note({
+              id: NoteId.make(row.id),
+              title: row.title,
+              content: row.content
             })
-        }
+          )
+        )
+      )
 
-        function update(id: NoteId, payload: Partial<typeof Schema.Struct<{title: typeof Schema.NonEmptyTrimmedString; content: typeof Schema.NonEmptyTrimmedString;}>>): Effect.Effect<Note, NoteNotFound> {
-            return getById(id).pipe(
-                Effect.map((note) => new Note({ ...note, ...payload, id })),
-                Effect.tap((note) => Ref.update(notes, HashMap.set(note.id, note)))
+    // -------------------------------
+    // GET BY ID
+    // -------------------------------
+    function getById(id: NoteId): Effect.Effect<Note, NoteNotFound> {
+        return db
+            .query<NoteRow>(
+            "SELECT id, title, content FROM notes WHERE id = ? LIMIT 1",
+            [id]
+            )
+            .pipe(
+            Effect.flatMap(rows => {
+                if (rows.length === 0) {
+                return Effect.fail(new NoteNotFound({ id }))
+                }
+
+                // Safe: row is guaranteed to exist here
+                const row = rows.at(0)!;
+
+                return Effect.succeed(
+                new Note({
+                    id: NoteId.make(row.id),
+                    title: row.title,
+                    content: row.content
+                })
+                )
+            })
             )
         }
 
-        function remove(id: NoteId): Effect.Effect<void, NoteNotFound> {
-            return getById(id).pipe(
-                Effect.flatMap((note) => Ref.update(notes, HashMap.remove(note.id)))
-            )
-        }
 
-        return {
-            getAll,
-            getById,
-            create,
-            update,
-            remove
-        } as const
-    })
+    // -------------------------------
+    // CREATE
+    // -------------------------------
+    function create(
+      title: string,
+      content: string
+    ): Effect.Effect<Note> {
+      return db
+        .execute(
+          "INSERT INTO notes (title, content) VALUES (?, ?)",
+          [title, content]
+        )
+        .pipe(
+          Effect.flatMap(result =>
+            Effect.succeed(new Note({
+            id: NoteId.make(result.lastInsertRowId!),
+            title,
+            content
+            }))
+          )
+        )
+    }
+
+    // -------------------------------
+    // UPDATE
+    // -------------------------------
+    function update(
+      id: NoteId,
+      payload: Partial<{ title: string; content: string }>
+    ): Effect.Effect<Note, NoteNotFound> {
+      return getById(id).pipe(
+        Effect.flatMap(old => {
+          const newTitle = payload.title ?? old.title
+          const newContent = payload.content ?? old.content
+
+          return db
+            .execute(
+              "UPDATE notes SET title = ?, content = ? WHERE id = ?",
+              [newTitle, newContent, id]
+            )
+            .pipe(
+              Effect.map(
+                () =>
+                  new Note({
+                    id,
+                    title: newTitle,
+                    content: newContent
+                  })
+              )
+            )
+        })
+      )
+    }
+
+    // -------------------------------
+    // DELETE
+    // -------------------------------
+    function remove(id: NoteId): Effect.Effect<void, NoteNotFound> {
+      return getById(id).pipe(
+        Effect.flatMap(() =>
+          db.execute("DELETE FROM notes WHERE id = ?", [id]).pipe(
+            Effect.asVoid
+          )
+        )
+      )
+    }
+
+    return {
+      getAll,
+      getById,
+      create,
+      update,
+      remove
+    } as const
+  })
 }) {}

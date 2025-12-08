@@ -20,6 +20,7 @@ export class NotesApiGroup extends HttpApiGroup.make("notes")
         content: Schema.NonEmptyTrimmedString
     }))
     .addSuccess(Note)
+    .addError(NoteNotFound, { status: 404 })
 )
 .add(
     HttpApiEndpoint.patch("updateNote", "/notes/:id")
